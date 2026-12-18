@@ -1,0 +1,145 @@
+name: ARIO Windows Toolchain Mirror
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+
+  mirror-go:
+    name: Mirror Go 1.27.5
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Download and verify Go
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          FILE="go1.27.5.windows-amd64.zip"
+          ASSET="$RUNNER_TEMP/$FILE"
+          CHECKSUM="$RUNNER_TEMP/$FILE.sha256"
+
+          SHA256="d32fac0b088b92c35df5c230fd5e8a71f3b68c5196c5c53dd349cbcb989e1847"
+
+          URL1="https://go.dev/dl/$FILE"
+          URL2="https://dl.google.com/go/$FILE"
+
+          echo "Downloading Go 1.27.5..."
+
+          if ! curl -fL --retry 5 --retry-delay 3 \
+            --connect-timeout 30 \
+            -o "$ASSET" "$URL1"; then
+
+            rm -f "$ASSET"
+
+            curl -fL --retry 5 --retry-delay 3 \
+              --connect-timeout 30 \
+              -o "$ASSET" "$URL2"
+          fi
+
+          echo "$SHA256  $ASSET" | sha256sum --check
+
+          echo "$SHA256  $FILE" > "$CHECKSUM"
+
+          echo "GO SHA256 VERIFIED"
+
+      - name: Publish Go Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          TAG="ario-go-1.27.5"
+          FILE="go1.27.5.windows-amd64.zip"
+
+          ASSET="$RUNNER_TEMP/$FILE"
+          CHECKSUM="$RUNNER_TEMP/$FILE.sha256"
+
+          if gh release view "$TAG" \
+            --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+
+            gh release upload "$TAG" \
+              "$ASSET" "$CHECKSUM" \
+              --clobber \
+              --repo "$GITHUB_REPOSITORY"
+
+          else
+
+            gh release create "$TAG" \
+              "$ASSET" "$CHECKSUM" \
+              --target main \
+              --title "ARIO Go 1.27.5 Windows AMD64" \
+              --notes "Official Go archive. SHA256 verified." \
+              --repo "$GITHUB_REPOSITORY"
+
+          fi
+
+          echo "GO RELEASE PUBLISHED"
+
+  mirror-dotnet:
+    name: Mirror .NET SDK 10.0.405
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Download and verify .NET SDK
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          FILE="dotnet-sdk-10.0.405-win-x64.zip"
+          ASSET="$RUNNER_TEMP/$FILE"
+          CHECKSUM="$RUNNER_TEMP/$FILE.sha512"
+
+          SHA512="0f6f74b00a3a610520f722ae54ef00fdd5039df797eae23f42ed705a0d7d156759ca4aedbf888f5039d60d75e9a547e330e03e3f73a567a06c519fb09237c282"
+
+          URL="https://builds.dotnet.microsoft.com/dotnet/Sdk/10.0.405/$FILE"
+
+          echo "Downloading .NET SDK 10.0.405..."
+
+          curl -fL --retry 5 --retry-delay 3 \
+            --connect-timeout 30 \
+            -o "$ASSET" "$URL"
+
+          echo "$SHA512  $ASSET" | sha512sum --check
+
+          echo "$SHA512  $FILE" > "$CHECKSUM"
+
+          echo ".NET SDK SHA512 VERIFIED"
+
+      - name: Publish .NET SDK Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          TAG="ario-dotnet-sdk-10.0.405"
+          FILE="dotnet-sdk-10.0.405-win-x64.zip"
+
+          ASSET="$RUNNER_TEMP/$FILE"
+          CHECKSUM="$RUNNER_TEMP/$FILE.sha512"
+
+          if gh release view "$TAG" \
+            --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+
+            gh release upload "$TAG" \
+              "$ASSET" "$CHECKSUM" \
+              --clobber \
+              --repo "$GITHUB_REPOSITORY"
+
+          else
+
+            gh release create "$TAG" \
+              "$ASSET" "$CHECKSUM" \
+              --target main \
+              --title "ARIO .NET SDK 10.0.405 Windows x64" \
+              --notes "Official Microsoft SDK archive. SHA512 verified." \
+              --repo "$GITHUB_REPOSITORY"
+
+          fi
+
+          echo ".NET SDK RELEASE PUBLISHED"
